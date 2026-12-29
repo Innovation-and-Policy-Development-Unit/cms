@@ -26,6 +26,13 @@ class SLAStatus(models.TextChoices):
     COMPLETED = 'completed', 'Completed'
 
 
+# Only ever returned by Case.overall_sla_status, never stored on a stage: a
+# stage always has one of the four statuses above, but a case can have no stage
+# running at all (on hold, not yet started, or between stages). Deliberately
+# outside SLAStatus so CaseStage.sla_status's choices stay honest.
+NO_ACTIVE_STAGE = 'no_active_stage'
+
+
 class StageStatus(models.TextChoices):
     PENDING = 'pending', 'Pending'
     IN_PROGRESS = 'in_progress', 'In Progress'
@@ -131,10 +138,26 @@ class Case(models.Model):
 
     @property
     def overall_sla_status(self):
-        active_stages = self.stages.filter(status=StageStatus.IN_PROGRESS)
-        if active_stages.filter(sla_status=SLAStatus.OVERDUE).exists():
+        """
+        Where this case stands against its deadline.
+
+        A case only stands against a deadline while a stage is actually
+        running. A closed case has finished; a case on hold, not yet started,
+        or between stages has no clock running at all. Reporting either of
+        those as ON_TRACK is what let the compliance report count dormant
+        cases as compliant, so they get their own answers instead.
+        """
+        if self.status in (CaseStatus.CLOSED, CaseStatus.ARCHIVED):
+            return SLAStatus.COMPLETED
+        running = set(
+            self.stages.filter(status=StageStatus.IN_PROGRESS)
+            .values_list('sla_status', flat=True)
+        )
+        if not running:
+            return NO_ACTIVE_STAGE
+        if SLAStatus.OVERDUE in running:
             return SLAStatus.OVERDUE
-        if active_stages.filter(sla_status=SLAStatus.AT_RISK).exists():
+        if SLAStatus.AT_RISK in running:
             return SLAStatus.AT_RISK
         return SLAStatus.ON_TRACK
 

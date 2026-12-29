@@ -68,6 +68,8 @@ class CaseListSerializer(serializers.ModelSerializer):
     assigned_officer_name = serializers.SerializerMethodField()
     overall_sla_status = serializers.CharField(read_only=True)
     active_stage = serializers.SerializerMethodField()
+    litigation = serializers.SerializerMethodField()
+    decision_outcome = serializers.SerializerMethodField()
 
     class Meta:
         model = Case
@@ -77,10 +79,37 @@ class CaseListSerializer(serializers.ModelSerializer):
             'assigned_officer_name', 'date_received', 'date_opened',
             'overall_sla_status', 'active_stage',
             'portal_form_type_code', 'portal_approval_status', 'cdp_submission_id',
+            'litigation', 'decision_outcome',
         ]
 
     def get_assigned_officer_name(self, obj):
         return obj.assigned_officer.get_full_name() if obj.assigned_officer else None
+
+    def get_litigation(self, obj):
+        """
+        What the Litigation & Costs report needs, without shipping whole
+        records to every list in the app. Reads the prefetched rows, so it
+        costs no query per case — see CaseViewSet.queryset.
+
+        A cost of None means nothing was recorded, which is not the same as
+        zero, so it stays None rather than collapsing to 0.
+        """
+        records = list(obj.litigation_records.all())
+
+        def total(field):
+            amounts = [getattr(r, field) for r in records if getattr(r, field) is not None]
+            return str(sum(amounts)) if amounts else None
+
+        return {
+            'count': len(records),
+            'estimated_cost': total('estimated_cost'),
+            'actual_cost': total('actual_cost'),
+        }
+
+    def get_decision_outcome(self, obj):
+        """The most recent decision's outcome; Decision.Meta orders by -decided_at."""
+        decision = next(iter(obj.decisions.all()), None)
+        return decision.get_outcome_display() if decision else None
 
     def get_active_stage(self, obj):
         stage = obj.stages.filter(status='in_progress').first()

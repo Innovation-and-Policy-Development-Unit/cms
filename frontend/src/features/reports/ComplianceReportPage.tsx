@@ -27,29 +27,73 @@ export default function ComplianceReportPage() {
   const overdue = cases.filter((c) => c.overall_sla_status === 'overdue')
   const atRisk  = cases.filter((c) => c.overall_sla_status === 'at_risk')
   const onTrack = cases.filter((c) => c.overall_sla_status === 'on_track')
+  const closed  = cases.filter((c) => c.overall_sla_status === 'completed')
+  const dormant = cases.filter((c) => c.overall_sla_status === 'no_active_stage')
   const total   = cases.length
-  const compliant = onTrack.length
-  const rate    = total > 0 ? Math.round((compliant / total) * 100) : 0
+
+  // Only a case with a stage running is measured against a deadline. Closed
+  // and dormant cases are left out of the rate rather than counted as
+  // compliant: counting them made the headline figure flatter than the truth.
+  // 'At risk' still counts as within deadline — it has not been breached.
+  const running        = overdue.length + atRisk.length + onTrack.length
+  const withinDeadline = atRisk.length + onTrack.length
+  const rate = running > 0 ? Math.round((withinDeadline / running) * 100) : null
 
   const kpis = [
-    { label: 'Compliance Rate', value: `${rate}%`, icon: TrendingUp, color: 'text-green-500' },
-    { label: 'Overdue Cases', value: overdue.length, icon: AlertTriangle, color: 'text-destructive' },
-    { label: 'At Risk', value: atRisk.length, icon: Clock, color: 'text-yellow-500' },
-    { label: 'On Track', value: onTrack.length, icon: CheckCircle, color: 'text-green-500' },
+    {
+      label: 'Compliance Rate',
+      value: rate === null ? '—' : `${rate}%`,
+      caption: running > 0
+        ? `${withinDeadline} of ${running} within deadline`
+        : 'No case has a stage running',
+      icon: TrendingUp,
+      color: 'text-green-500',
+    },
+    {
+      label: 'Overdue Cases',
+      value: overdue.length,
+      caption: 'Deadline already passed',
+      icon: AlertTriangle,
+      color: 'text-destructive',
+    },
+    {
+      label: 'At Risk',
+      value: atRisk.length,
+      caption: 'Deadline near, not yet passed',
+      icon: Clock,
+      color: 'text-yellow-500',
+    },
+    {
+      label: 'On Track',
+      value: onTrack.length,
+      caption: 'Comfortably within deadline',
+      icon: CheckCircle,
+      color: 'text-green-500',
+    },
   ]
 
-  const prioritised = [...overdue, ...atRisk, ...onTrack]
+  // Worst first, then the cases no deadline applies to — the card says "All
+  // Cases", so closed and dormant ones still belong in it.
+  const prioritised = [...overdue, ...atRisk, ...onTrack, ...dormant, ...closed]
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Compliance Report</h1>
         <p className="text-sm text-muted-foreground">SLA adherence and statutory deadline tracking</p>
+        {!isLoading && total > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {total} {total === 1 ? 'case' : 'cases'} in scope · {running} with a stage running
+            {closed.length > 0 && ` · ${closed.length} closed`}
+            {dormant.length > 0 && ` · ${dormant.length} with no active stage`}.
+            The rate covers only cases with a stage running.
+          </p>
+        )}
       </div>
 
       {/* KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {kpis.map(({ label, value, icon: Icon, color }) => (
+        {kpis.map(({ label, value, caption, icon: Icon, color }) => (
           <Card key={label}>
             <CardHeader className="flex flex-row items-center justify-between pb-1">
               <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</CardTitle>
@@ -57,7 +101,10 @@ export default function ComplianceReportPage() {
             </CardHeader>
             <CardContent>
               {isLoading ? <Skeleton className="h-8 w-16" /> : (
-                <p className="text-3xl font-bold">{value}</p>
+                <>
+                  <p className="text-3xl font-bold">{value}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{caption}</p>
+                </>
               )}
             </CardContent>
           </Card>

@@ -42,6 +42,7 @@ export const SLA_VARIANT: Record<string, 'destructive' | 'warning' | 'success' |
   at_risk: 'warning',
   on_track: 'success',
   completed: 'secondary',
+  no_active_stage: 'secondary',
 }
 
 export const SLA_LABEL: Record<string, string> = {
@@ -49,6 +50,9 @@ export const SLA_LABEL: Record<string, string> = {
   at_risk: 'At risk',
   on_track: 'On track',
   completed: 'Completed',
+  // No stage is running, so no deadline applies: on hold, not yet started,
+  // or between stages. Never 'On track' — that claims a clock that isn't going.
+  no_active_stage: 'No active stage',
 }
 
 export function formatSlaStatus(status: string | undefined | null): string {

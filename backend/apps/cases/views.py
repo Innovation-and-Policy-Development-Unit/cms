@@ -41,7 +41,14 @@ logger = logging.getLogger(__name__)
 
 
 class CaseViewSet(viewsets.ModelViewSet):
-    queryset = Case.objects.select_related('assigned_officer', 'initiating_officer').prefetch_related('stages')
+    # litigation_records and decisions are prefetched because CaseListSerializer
+    # summarises both: without it the Litigation & Costs report would run two
+    # queries per closed case.
+    queryset = (
+        Case.objects
+        .select_related('assigned_officer', 'initiating_officer')
+        .prefetch_related('stages', 'litigation_records', 'decisions')
+    )
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_class = CaseFilter
     search_fields = ['reference_number', 'subject_name', 'subject_ministry']
