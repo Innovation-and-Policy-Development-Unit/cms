@@ -79,7 +79,7 @@ export default function SystemSettingsPage() {
         <p className="text-sm text-muted-foreground">
           Organisation defaults and SLA alert thresholds (stored in the database)
         </p>
-        {data.updated_at && (
+        {data?.updated_at && (
           <p className="text-xs text-muted-foreground mt-1">
             Last saved: {new Date(data.updated_at).toLocaleString()}
           </p>

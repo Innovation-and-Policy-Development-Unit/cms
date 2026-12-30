@@ -7,7 +7,7 @@ import {
   PieChart, Pie, Legend,
 } from 'recharts'
 
-import { FAMILY_LABEL } from '@/lib/case-labels'
+import { FAMILY_LABEL, formatSlaStatus } from '@/lib/case-labels'
 
 const PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4']
 
@@ -16,6 +16,7 @@ const SLA_COLORS: Record<string, string> = {
   at_risk: '#f59e0b',
   overdue: '#ef4444',
   completed: '#6b7280',
+  no_active_stage: '#9ca3af',
 }
 
 export default function CaseStatisticsPage() {
@@ -44,7 +45,7 @@ export default function CaseStatisticsPage() {
     acc[s] = (acc[s] ?? 0) + 1
     return acc
   }, {})
-  const slaChart = Object.entries(slaCounts).map(([name, value]) => ({ name: name.replace('_', ' '), value, fill: SLA_COLORS[name] ?? '#6b7280' }))
+  const slaChart = Object.entries(slaCounts).map(([name, value]) => ({ name: formatSlaStatus(name), value, fill: SLA_COLORS[name] ?? '#6b7280' }))
 
   // Status distribution
   const statusCounts = allCases.reduce<Record<string, number>>((acc, c) => {

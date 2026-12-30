@@ -160,9 +160,13 @@ def sync_case_to_scdms(
     if not push or not integration_configured():
         return {
             'status': 'skipped',
+            # Says only what is true. This reason is shown to the approving
+            # manager, and promising that SCDMS "may pull this case" was a
+            # promise nothing kept: SCDMS has no code that reads the queue
+            # endpoint, so an unconfigured case is simply not sent.
             'reason': (
-                'SCDMS push not configured (set CDP_BASE_URL and CDP_CALLBACK_SECRET). '
-                'SCDMS may pull this case via GET /api/v1/cases/scdms-queue/.'
+                'SCDMS registration is not configured on this server '
+                '(CDP_BASE_URL and CDP_CALLBACK_SECRET are not both set).'
             ),
         }
 

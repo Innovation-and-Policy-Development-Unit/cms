@@ -66,7 +66,7 @@ function ProgressTracker({ stages }: { stages: Record<string, unknown>[] }) {
                   <p className={`text-[10px] font-medium leading-tight ${
                     isActive ? 'text-primary' : isCompleted ? 'text-emerald-600' : 'text-muted-foreground'
                   }`}>{stage.stage_name as string}</p>
-                  {stage.due_date && (
+                  {Boolean(stage.due_date) && (
                     <p className="text-[9px] text-muted-foreground mt-0.5">{stage.due_date as string}</p>
                   )}
                 </div>
@@ -224,7 +224,7 @@ function StagesTab({ stages, canComplete, onComplete }: {
               </div>
               <div>
                 <p className="text-sm font-semibold">{stage.stage_name as string}</p>
-                {stage.due_date && (
+                {Boolean(stage.due_date) && (
                   <p className="text-xs text-muted-foreground">
                     Due: {stage.due_date as string} · {stage.days_until_due as number} days remaining
                   </p>
@@ -798,8 +798,18 @@ export default function CaseDetailPage() {
       const data = await casesAPI.registerWithPortal(id).then((r) => r.data)
       qc.invalidateQueries({ queryKey: ['case', id] })
       qc.invalidateQueries({ queryKey: ['cases', 'pending-approval-count'] })
-      toast.success(`Registered with portal: ${data.cdp_submission_id}`)
-      setShowRegisterPortal(false)
+      // A skipped sync answers 200 with no submission id. Reporting that as
+      // "Registered with portal: undefined" claimed a registration that never
+      // happened, so the reference is what decides which message is true.
+      const sync = data.portal_sync as { status?: string; reason?: string } | undefined
+      if (data.cdp_submission_id) {
+        toast.success(`Registered with SCDMS: ${data.cdp_submission_id}`)
+        setShowRegisterPortal(false)
+      } else {
+        toast.warning('Not sent to SCDMS.', {
+          description: sync?.reason ?? 'SCDMS returned no submission reference.',
+        })
+      }
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
       toast.error(detail || 'Portal registration failed.')
@@ -831,15 +841,27 @@ export default function CaseDetailPage() {
       qc.invalidateQueries({ queryKey: ['case', id] })
       qc.invalidateQueries({ queryKey: ['cases', 'pending-approval-count'] })
       qc.invalidateQueries({ queryKey: ['cases', 'approval-queue'] })
-      const sync = data.portal_sync as { status?: string; cdp_submission_id?: string; detail?: string } | undefined
+      const sync = data.portal_sync as {
+        status?: string; cdp_submission_id?: string; detail?: string; reason?: string
+      } | undefined
+      // Approving and sending are two different things, and only 'synced' is
+      // both. Anything else leaves the case sitting here, so say so plainly
+      // rather than reporting a success the case has not had.
       if (sync?.status === 'synced') {
-        toast.success(`Approved and synced to SCDMS (${sync.cdp_submission_id ?? 'linked'}).`)
+        toast.success(`Approved and sent to SCDMS (${sync.cdp_submission_id ?? 'linked'}).`)
       } else if (sync?.status === 'failed') {
-        toast.warning('Approved, but SCDMS sync failed. Use Retry sync to SCDMS.')
+        toast.warning('Approved, but not sent to SCDMS.', {
+          description: sync.detail
+            ? `${sync.detail} Use Retry sync to SCDMS once it is reachable.`
+            : 'SCDMS could not be reached. Use Retry sync to SCDMS once it is.',
+        })
       } else if (sync?.status === 'skipped') {
-        toast.success('Approved. SCDMS will pull this case via API or retry sync when configured.')
+        toast.warning('Approved, but not sent to SCDMS.', {
+          description: sync.reason
+            ?? 'The case stays here until someone registers it with SCDMS.',
+        })
       } else {
-        toast.success('Approved for SCDMS registration.')
+        toast.success('Approved. Not sent to SCDMS yet.')
       }
     } catch (err: unknown) {
       const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
