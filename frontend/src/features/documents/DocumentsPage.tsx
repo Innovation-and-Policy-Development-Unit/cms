@@ -192,7 +192,7 @@ export default function DocumentsPage() {
                       {(d.uploaded_at as string)?.split('T')[0]}
                     </TableCell>
                     <TableCell className="flex gap-1">
-                      {d.file_url && (
+                      {Boolean(d.file_url) && (
                         <Button size="sm" variant="ghost" asChild>
                           <a href={d.file_url as string} target="_blank" rel="noopener noreferrer">
                             <Eye className="h-3.5 w-3.5" />

@@ -66,7 +66,7 @@ function ProgressTracker({ stages }: { stages: Record<string, unknown>[] }) {
                   <p className={`text-[10px] font-medium leading-tight ${
                     isActive ? 'text-primary' : isCompleted ? 'text-emerald-600' : 'text-muted-foreground'
                   }`}>{stage.stage_name as string}</p>
-                  {stage.due_date && (
+                  {Boolean(stage.due_date) && (
                     <p className="text-[9px] text-muted-foreground mt-0.5">{stage.due_date as string}</p>
                   )}
                 </div>
@@ -224,7 +224,7 @@ function StagesTab({ stages, canComplete, onComplete }: {
               </div>
               <div>
                 <p className="text-sm font-semibold">{stage.stage_name as string}</p>
-                {stage.due_date && (
+                {Boolean(stage.due_date) && (
                   <p className="text-xs text-muted-foreground">
                     Due: {stage.due_date as string} · {stage.days_until_due as number} days remaining
                   </p>
